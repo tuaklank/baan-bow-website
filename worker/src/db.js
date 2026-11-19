@@ -82,6 +82,9 @@ export const docByToken = (db, token) =>
 export const docByNo = (db, docNo) =>
   db.prepare('SELECT * FROM documents WHERE doc_no = ?').bind(String(docNo).trim().toUpperCase()).first();
 
+export const docById = (db, id) =>
+  db.prepare('SELECT * FROM documents WHERE id = ?').bind(id).first();
+
 /** ยกเลิก: ไม่ลบแถว ไม่ปล่อยเลขที่คืน เลขเดิมใช้ซ้ำไม่ได้ตลอดไป */
 export async function voidDocument(db, docNo, reason) {
   const res = await db.prepare(`
@@ -704,4 +707,68 @@ export async function orderUndoCounts(db, uid) {
   ).bind(uid).all();
   const of = (s) => results.find((r) => r.state === s)?.n ?? 0;
   return { undo: of('done'), redo: of('undone') };
+}
+
+// ---------- ภาพแนบของเอกสาร ----------
+
+/** จดภาพที่รับมา — docId = null คือรอให้สั่งเลขที่เอกสารก่อน (ดู migration 0009) */
+export async function addDocImage(db, { user_id, doc_id = null, r2_key, mime, bytes, width = null, height = null }) {
+  const row = await db.prepare(`
+    INSERT INTO doc_images (doc_id, user_id, r2_key, mime, bytes, width, height) VALUES (?,?,?,?,?,?,?)
+    RETURNING *
+  `).bind(doc_id, user_id, r2_key, mime, bytes, width, height).first();
+  return row;
+}
+
+/** ภาพของเอกสารใบหนึ่ง เรียงตามลำดับที่ส่งมา */
+export async function docImages(db, docId) {
+  const { results } = await db.prepare(
+    'SELECT * FROM doc_images WHERE doc_id = ? ORDER BY id',
+  ).bind(docId).all();
+  return results;
+}
+
+/** ภาพที่คนนี้ส่งมาแล้วยังไม่ได้ผูกกับเอกสารใบไหน */
+export async function pendingDocImages(db, uid) {
+  const { results } = await db.prepare(
+    'SELECT * FROM doc_images WHERE user_id = ? AND doc_id IS NULL ORDER BY id',
+  ).bind(uid).all();
+  return results;
+}
+
+/** ผูกภาพที่ระบุเข้ากับเอกสาร — คืนจำนวนภาพที่ผูกได้ */
+export async function attachImages(db, ids, docId) {
+  if (!ids.length) return 0;
+  const res = await db.prepare(
+    `UPDATE doc_images SET doc_id = ? WHERE doc_id IS NULL AND id IN (${ids.map(() => '?').join(',')})`,
+  ).bind(docId, ...ids).run();
+  return res.meta.changes ?? 0;
+}
+
+/** ภาพหนึ่งใบของเอกสารที่ระบุ — กันเดา id ข้ามเอกสารด้วยการเช็ก doc_id คู่กันไปเลย */
+export const docImageById = (db, docId, id) =>
+  db.prepare('SELECT * FROM doc_images WHERE id = ? AND doc_id = ?').bind(id, docId).first();
+
+/** ลบแถวภาพ (ผู้เรียกต้องลบไฟล์บน R2 ด้วย) */
+export async function deleteDocImages(db, ids) {
+  if (!ids.length) return 0;
+  const res = await db.prepare(
+    `DELETE FROM doc_images WHERE id IN (${ids.map(() => '?').join(',')})`,
+  ).bind(...ids).run();
+  return res.meta.changes ?? 0;
+}
+
+/** จำเลขที่เอกสารที่สั่งไว้ล่วงหน้า — หนึ่งแถวต่อคน สั่งใหม่ทับของเดิม */
+export async function setImageTarget(db, uid, docId) {
+  await db.prepare(`
+    INSERT INTO image_target (user_id, doc_id, set_at) VALUES (?,?,datetime('now'))
+    ON CONFLICT(user_id) DO UPDATE SET doc_id = excluded.doc_id, set_at = excluded.set_at
+  `).bind(uid, docId).run();
+}
+
+export const imageTarget = (db, uid) =>
+  db.prepare('SELECT * FROM image_target WHERE user_id = ?').bind(uid).first();
+
+export async function clearImageTarget(db, uid) {
+  await db.prepare('DELETE FROM image_target WHERE user_id = ?').bind(uid).run();
 }

@@ -48,3 +48,21 @@ export const reply = (env, replyToken, text) =>
 
 export const push = (env, to, text) =>
   call(env, 'push', { to, messages: [{ type: 'text', text: String(text).slice(0, LIMIT) }] });
+
+/**
+ * ดึงไฟล์ภาพของข้อความหนึ่งจากไลน์ — โดเมนคนละตัวกับ api.line.me และต้องดึงทันที
+ * ตอนรับ webhook เพราะไลน์เก็บไฟล์ให้ไม่นาน (ปล่อยไว้แล้วค่อยดึงจะได้ 404)
+ * คืน { bytes, mime } หรือ null ถ้าดึงไม่ได้
+ */
+export async function fetchLineImage(env, messageId) {
+  const res = await fetch(`https://api-data.line.me/v2/bot/message/${encodeURIComponent(messageId)}/content`, {
+    headers: { authorization: 'Bearer ' + env.LINE_CHANNEL_ACCESS_TOKEN },
+  });
+  if (!res.ok) {
+    console.error('LINE content', messageId, res.status);
+    return null;
+  }
+  const bytes = new Uint8Array(await res.arrayBuffer());
+  const mime = (res.headers.get('content-type') || 'image/jpeg').split(';')[0].trim();
+  return { bytes, mime };
+}

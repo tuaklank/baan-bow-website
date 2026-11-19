@@ -23,6 +23,7 @@ import { readDraftEdit, draftToBase, isEditError, isNotAnEdit, looksLikeEdit, ED
 import { huntLead } from './leads.js';
 import { push } from './line.js';
 import { summarizeOrders, orderRemaining } from './order-sheet.js';
+import { doImageCommand } from './images.js';
 import {
   ORDER_HELP, ORDER_MAX_PER_COMMAND, readOrderIds, orderIdList,
   parseOrderEdit, parseOrderView, parseOrderVoid, filterOrders, orderViewTitle, styleName, SYES, SNO,
@@ -83,6 +84,11 @@ export const HELP = `คำสั่งที่ใช้ได้
 • ย้อนกลับ   /   เดินหน้า          (ย้อนคำสั่งรายการทีละคำสั่ง ย้อนเกินก็เดินหน้ากลับมาได้)
 • ตารางรายการ                   (ลิงก์ตาราง A4 ของเดือนนี้ เปิดดูหรือบันทึก PDF ได้)
 • วิธีสั่งรายการ                  (รูปแบบคำสั่งแก้ไขและเรียกดูทั้งหมด)
+
+📷 ภาพประกอบในเอกสาร
+• ส่งรูปแนวนอนเข้าแชตนี้ แล้วพิมพ์ "แนบภาพ QT191169001"   (ใบละไม่เกิน 3 ภาพ อยู่ในช่องรายการ)
+• ภาพ QT191169001   /   ลบภาพ QT191169001 2
+• วิธีแนบภาพ
 
 🔎 ลูกค้ามุ่งหวัง (ค้นเฉพาะตอนสั่ง ไม่มีรอบอัตโนมัติ)
 • หาลูกค้า                       (ค้นให้ 1 เจ้า ใช้เวลา 1-3 นาที)
@@ -1754,6 +1760,10 @@ export async function handleText(env, uid, text, ctx = null) {
     ctx.waitUntil(huntAndPush(env, uid));
     return 'กำลังค้นให้ครับ ใช้เวลาประมาณ 1-3 นาที เจอแล้วจะส่งการ์ดมาให้';
   }
+
+  // ภาพแนบเอกสาร — แพตเทิร์นตายตัว อ่านตรงๆ ไม่เรียก AI (ดู images.js)
+  const imageAnswer = await doImageCommand(env, uid, msg);
+  if (imageAnswer) return imageAnswer;
 
   // รายการโบว์ — แพตเทิร์นตายตัวทั้งหมดอ่านตรงๆ ไม่เรียก AI (ดู order-text.js)
   // เรียงจากเรียกดู -> ติ๊กจ่าย -> แก้ช่อง; ที่ไม่เข้าแพตเทิร์นไหลไปให้ AI อ่านตามเดิม

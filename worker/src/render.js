@@ -55,7 +55,56 @@ footer{margin-top:3mm}
 }
 `;
 
-export function renderDoc(row) {
+/**
+ * ภาพประกอบอยู่ในตารางรายการสินค้า ไม่สร้างหน้าสอง
+ *
+ * แม่แบบเติมแถวเปล่าให้ตารางดูเต็มหน้า (MIN_ROWS) ที่ว่างตรงนั้นแหละคือที่ของภาพ
+ * รายการน้อย = แถวเปล่าเยอะ = ภาพใหญ่, รายการเยอะ = เหลือที่น้อย = ภาพเล็กลง
+ * ความสูงจึงคิดจากจำนวนแถวที่เหลือ ไม่ได้ตั้งตายตัว หน้ากระดาษจะได้สูงเท่าเดิม
+ * ไม่ว่าจะมีภาพหรือไม่มี (ROW_MM = ความสูงแถวเปล่าในแม่แบบ)
+ *
+ * ไม่เกิน 3 ภาพต่อใบและรับเฉพาะภาพแนวนอน (กั้นไว้ตอนรับรูปใน images.js)
+ * แถบนี้จึงเป็นแถวเดียวเสมอ ไม่ต้องมีสูตรตัดบรรทัด
+ */
+const ROW_MM = 9;        // ความสูงแถวเปล่าในแม่แบบ (tbody tr.fill td{height:9mm})
+const TABLE_MM = 184;    // ความกว้างในตาราง = 210mm - ขอบซ้ายขวา 13mm - padding ของช่อง
+const GAP_MM = 3;        // ช่องไฟระหว่างภาพ
+const IMG_MAX_SHOWN = 3; // เพดานเดียวกับ IMAGE_MAX_PER_DOC ใน images.js
+const IMG_MIN_MM = 20;   // เล็กสุดที่ยังพอดูออกว่าเป็นภาพอะไร
+const IMG_MAX_MM = 50;   // ใหญ่สุด กันใบที่มีรายการเดียวแล้วภาพดันหน้าจนล้น
+
+const IMG_CSS = `
+tbody tr.imgrow td{padding:2.5mm 8px;background:transparent!important;border-bottom:1px solid var(--line)}
+.imgstrip{display:flex;gap:3mm;justify-content:center;align-items:flex-start}
+.imgstrip figure{text-align:center;min-width:0}
+/* กล่องสูงเท่ากันทุกใบ ภาพวางกลางกล่องแบบ contain — ภาพคนละสัดส่วนจะได้ไม่เรียงเหลื่อมกัน
+   และไม่มีส่วนไหนของภาพถูกตัดทิ้ง (เจ้าของร้านเลือกรูปมาแล้ว ไม่ควรไปครอปเอง) */
+.imgstrip img{display:block;width:100%;height:var(--imgh);object-fit:cover;
+  border:1px solid var(--line);border-radius:4px}
+.imgstrip figcaption{margin-top:1mm;font-size:10px;color:var(--mute);
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+`;
+
+/**
+ * row     แถว documents
+ * images  แถว doc_images ของใบนี้ (ไม่มีก็ส่ง [] มา หน้าเอกสารเหมือนเดิมเป๊ะ)
+ */
+/**
+ * ขนาดกรอบภาพในแถบ: สูงเท่ากันทุกใบ กว้างตามสัดส่วนจริงของภาพนั้น
+ * (ขนาดจริงเก็บไว้ตอนรับรูป — แถวเก่าที่ไม่มีให้ถือเป็น 4:3)
+ * กรอบตรงกับสัดส่วนภาพ จึงไม่มีขอบว่างข้างภาพและไม่มีส่วนไหนถูกตัด
+ * รวมแล้วกว้างเกินตารางเมื่อไหร่ ย่อทั้งแถบลงตามสัดส่วนเดียวกัน
+ */
+export function fitImages(images, height, tableMm = TABLE_MM) {
+  if (!images.length) return { height, widths: [] };
+  const ratio = (im) => (im.width > 0 && im.height > 0 ? im.width / im.height : 4 / 3);
+  const avail = tableMm - GAP_MM * (images.length - 1);
+  const sum = images.reduce((a, im) => a + ratio(im) * height, 0);
+  const h = sum > avail ? height * (avail / sum) : height;
+  return { height: h, widths: images.map((im) => ratio(im) * h) };
+}
+
+export function renderDoc(row, images = []) {
   const t = TYPES[row.type];
   const seller = getSeller(row.seller);
   const c = JSON.parse(row.customer);
@@ -67,10 +116,25 @@ export function renderDoc(row) {
     l.note ? `<small>${esc(l.note)}</small>` : ''
   }</td><td class="c">${esc(l.qty)}</td><td class="r">${fmtBaht(l.unit_price)}</td><td class="r">${fmtBaht(l.amount)}</td></tr>`).join('\n');
 
-  const fillRows = Array.from(
-    { length: Math.max(0, MIN_ROWS - items.length) },
+  // ที่ว่างท้ายตาราง: ไม่มีภาพก็เติมแถวเปล่าเหมือนเดิม มีภาพก็เอาที่ตรงนั้นให้ภาพ
+  const freeRows = Math.max(0, MIN_ROWS - items.length);
+  const fillRows = images.length ? '' : Array.from(
+    { length: freeRows },
     () => '      <tr class="fill"><td></td><td></td><td></td><td></td><td></td></tr>',
   ).join('\n');
+
+  // แถวภาพ — แถวเดียวเสมอ (ไม่เกิน 3 ภาพ และเป็นแนวนอนทั้งหมด ดู images.js)
+  // สูงเท่าที่ว่างที่เหลือ แต่ไม่ต่ำกว่า IMG_MIN_MM แม้รายการจะเต็มตารางแล้ว
+  const shown = images.slice(0, IMG_MAX_SHOWN);
+  const box = fitImages(shown, Math.min(IMG_MAX_MM, Math.max(IMG_MIN_MM, freeRows * ROW_MM)));
+  const imgRow = shown.length ? `      <tr class="imgrow"><td colspan="5">
+        <div class="imgstrip" style="--imgh:${box.height.toFixed(1)}mm">
+${shown.map((im, i) => `          <figure style="width:${box.widths[i].toFixed(1)}mm">
+            <img src="/d/${esc(row.token)}/img/${im.id}" alt="ภาพประกอบ ${esc(row.doc_no)}">${
+  im.caption ? `\n            <figcaption>${esc(im.caption)}</figcaption>` : ''}
+          </figure>`).join('\n')}
+        </div>
+      </td></tr>` : '';
 
   // ช่องยอดเงินฝั่งขวา — บรรทัดภาษีและหัก ณ ที่จ่าย โชว์เฉพาะเมื่อมีจริง
   const totals = [
@@ -135,6 +199,7 @@ export function renderDoc(row) {
 <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&family=Prompt:wght@500;600;700&display=swap" rel="stylesheet">
 <style>${DOC_CSS}</style>
 <style>${PAGE_FIT_CSS}</style>
+<style>${IMG_CSS}</style>
 </head>
 <body>
 <div class="toolbar">
@@ -192,6 +257,7 @@ ${metaExtra}
     </tr></thead>
     <tbody>
 ${itemRows}
+${imgRow}
 ${fillRows}
     </tbody>
   </table>

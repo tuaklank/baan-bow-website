@@ -9,7 +9,9 @@ import {
   docByToken, recentDocs, searchDocs, openJobs, monthSummary,
   listStock, stockValue, recentExpenses, monthExpenses, monthlyTrend,
   recentLeads, monthLeads, orderSheetByToken, monthOrders, recentOrders,
+  docImages, docImageById,
 } from './db.js';
+import { handleImage } from './images.js';
 import { renderDoc } from './render.js';
 import { renderOrderSheet } from './order-sheet.js';
 import { renderAdmin, TABS } from './admin.js';
@@ -43,11 +45,15 @@ async function handleWebhook(request, env, ctx) {
   // ตอบ LINE 200 ทันที แล้วค่อยประมวลผลต่อเบื้องหลัง (LINE timeout สั้น)
   ctx.waitUntil((async () => {
     for (const ev of events) {
-      if (ev.type !== 'message' || ev.message?.type !== 'text') continue;
+      if (ev.type !== 'message') continue;
+      const kind = ev.message?.type;
+      if (kind !== 'text' && kind !== 'image') continue;
       const uid = ev.source?.userId;
       if (!uid) continue;
       try {
-        const answer = await handleText(env, uid, ev.message.text, ctx);
+        const answer = kind === 'image'
+          ? await handleImage(env, uid, ev.message.id)
+          : await handleText(env, uid, ev.message.text, ctx);
         if (answer) await reply(env, ev.replyToken, answer);
       } catch (e) {
         console.error('handleText', e);
@@ -59,11 +65,40 @@ async function handleWebhook(request, env, ctx) {
   return new Response('ok');
 }
 
+/**
+ * ไฟล์ภาพแนบ: /d/:token/img/:id — อ่าน id จาก D1 ก่อนเพื่อเช็กว่าภาพนั้นเป็นของเอกสาร
+ * ที่ token นี้ชี้จริง แล้วค่อยหยิบไบต์จาก R2 (เดา id ข้ามเอกสารไม่ได้)
+ */
+async function handleDocImage(env, token, id) {
+  const row = await docByToken(env.DB, token);
+  if (!row) return new Response('not found', { status: 404 });
+  const im = await docImageById(env.DB, row.id, id);
+  if (!im) return new Response('not found', { status: 404 });
+  const obj = await env.IMG?.get(im.r2_key);
+  if (!obj) return new Response('not found', { status: 404 });
+  return new Response(obj.body, {
+    headers: {
+      'content-type': im.mime,
+      // ลิงก์เดาไม่ได้อยู่แล้ว และภาพหนึ่ง id เปลี่ยนเนื้อในไม่ได้ จึงให้แคชยาวได้
+      'cache-control': 'public, max-age=86400',
+      'referrer-policy': 'no-referrer',
+      'x-content-type-options': 'nosniff',
+      ...(obj.httpEtag ? { etag: obj.httpEtag } : {}),
+    },
+  });
+}
+
 async function handleDoc(url, env) {
-  const token = url.pathname.slice('/d/'.length);
+  const rest = url.pathname.slice('/d/'.length);
+
+  // /d/:token/img/:id — ภาพแนบของเอกสาร ใช้ /d/ เส้นเดิมเพราะ route ผูกไว้แล้ว
+  const img = rest.match(/^([0-9a-f]{32})\/img\/(\d+)$/);
+  if (img) return handleDocImage(env, img[1], Number(img[2]));
+
+  const token = rest;
   if (!TOKEN_RE.test(token)) return html('<p>ไม่พบเอกสาร</p>', 404);
   const row = await docByToken(env.DB, token);
-  if (row) return html(renderDoc(row));
+  if (row) return html(renderDoc(row, await docImages(env.DB, row.id)));
 
   // ไม่ใช่เอกสาร อาจเป็นหน้าตารางรายการของเดือน — ใช้ /d/ เดียวกันเพราะ route ผูกไว้แล้ว
   // และ token ทั้งสองแบบสุ่มจากที่เดียวกัน ชนกันไม่ได้ในทางปฏิบัติ

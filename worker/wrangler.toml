@@ -33,6 +33,12 @@ database_name = "baanbow-office"
 database_id = "ea3274f5-48d7-4d4a-a48d-b8a317b557cb"
 migrations_dir = "migrations"
 
+# ภาพแนบของเอกสาร — ไฟล์จริงอยู่ที่นี่ ตาราง doc_images ใน D1 เก็บแค่ว่าภาพไหนของใบไหน
+# สร้างถังครั้งเดียวด้วย: wrangler r2 bucket create baanbow-doc-images
+[[r2_buckets]]
+binding = "IMG"
+bucket_name = "baanbow-doc-images"
+
 # 6 เส้น ครบทั้ง apex และ www เพราะเว็บเสิร์ฟ 200 ทั้งสองโฮสต์ ไม่ redirect หากัน
 # ถ้าผูกแค่ apex แล้ว LINE ยิง webhook มาที่ www จะตก 404 เงียบๆ
 [[routes]]
