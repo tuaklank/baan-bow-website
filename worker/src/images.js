@@ -14,7 +14,7 @@ import {
   attachImages, deleteDocImages, setImageTarget, imageTarget, clearImageTarget,
 } from './db.js';
 import { fetchLineImage } from './line.js';
-import { readImageSize, isLandscape } from './image-size.js';
+import { readImageSize } from './image-size.js';
 
 export const IMAGE_MAX_BYTES = 8 * 1024 * 1024;   // รูปจากมือถือปกติ 0.2-3MB เผื่อไว้เยอะแล้ว
 export const IMAGE_MAX_PER_DOC = 3;               // ภาพอยู่ในแถบเดียวในตาราง เกิน 3 ใบแต่ละใบแคบจนดูไม่ออก
@@ -93,7 +93,7 @@ export const IMAGE_HELP = `📷 วิธีแนบภาพในเอกส
 
 สั่งเลขที่ไว้ก่อนแล้วค่อยส่งรูปก็ได้ (จำไว้ ${TARGET_TTL_MIN} นาที)
 
-⚠️ รับเฉพาะภาพแนวนอน (กว้างมากกว่าสูง) ภาพแนวตั้งส่งมาจะไม่รับ
+รับทั้งภาพแนวนอนและแนวตั้ง (แนวตั้งกรอบจะแคบกว่า)
 แนบได้ใบละไม่เกิน ${IMAGE_MAX_PER_DOC} ภาพ จะแนบภาพเดียวก็ได้
 
 👀 ดู / 🗑 ลบ
@@ -236,14 +236,10 @@ export async function doLineImage(env, uid, messageId) {
     return `รูปใหญ่ ${sizeTxt(got.bytes.byteLength)} เกินที่รับได้ (${sizeTxt(IMAGE_MAX_BYTES)}) ครับ`;
   }
 
-  // รับเฉพาะภาพแนวนอน — ช่องรายการสินค้าเป็นแถบเตี้ยๆ ภาพแนวตั้งใส่ลงไปแล้วเหลือนิดเดียว
-  // ไม่รับตั้งแต่ตอนส่ง ดีกว่าไปเห็นว่าเล็กจนดูไม่ออกตอนเปิดเอกสารให้ลูกค้าดู
+  // ขนาดจริงของภาพ — เอาไว้ทำกรอบในเอกสารให้ตรงสัดส่วน รับได้ทั้งแนวนอนและแนวตั้ง
+  // (รูปหน้างานถ่ายจากมือถือเป็นแนวตั้งเป็นปกติ จะบังคับให้ครอปก่อนส่งทุกครั้งไม่ไหว)
+  // อ่านไม่ออกก็ยังรับ แล้วให้หน้าเอกสารถือเป็น 4:3 ไปก่อน ดีกว่าตีรูปของเจ้าของร้านกลับ
   const size = readImageSize(got.bytes);
-  if (!size) return 'อ่านขนาดรูปไม่ออกครับ ลองส่งใหม่เป็น JPG หรือ PNG';
-  if (!isLandscape(size)) {
-    return `รับเฉพาะภาพแนวนอนครับ (รูปนี้ ${size.width}×${size.height} เป็นแนว${size.width === size.height ? 'จัตุรัส' : 'ตั้ง'})\n`
-      + 'ถ่ายใหม่แบบแนวนอน หรือครอบตัดให้กว้างกว่าสูงก่อนส่งมา';
-  }
 
   // เลขที่ที่สั่งไว้ล่วงหน้า — เกินอายุแล้วไม่ใช้ กันรูปของงานวันนี้ไปลงใบของเมื่อวาน
   const t = await imageTarget(db, uid);
@@ -264,7 +260,7 @@ export async function doLineImage(env, uid, messageId) {
   await env.IMG.put(key, got.bytes, { httpMetadata: { contentType: got.mime } });
   await addDocImage(db, {
     user_id: uid, doc_id: target?.id ?? null, r2_key: key, mime: got.mime, bytes: got.bytes.byteLength,
-    width: size.width, height: size.height,
+    width: size?.width ?? null, height: size?.height ?? null,
   });
 
   if (target) {

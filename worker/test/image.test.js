@@ -9,7 +9,7 @@ import {
   issueDocument, docByNo, docImages, pendingDocImages, docImageById, addDocImage,
 } from '../src/db.js';
 import { parseImageCmd, readDocNo, doImageCommand, doLineImage, IMAGE_MAX_PER_DOC } from '../src/images.js';
-import { readImageSize, isLandscape } from '../src/image-size.js';
+import { readImageSize } from '../src/image-size.js';
 import { renderDoc, fitImages } from '../src/render.js';
 import { compute } from '../src/money.js';
 
@@ -238,36 +238,47 @@ test('ภาพของใบอื่นเปิดด้วย token ขอ�
   assert.ok(await docImageById(db, other.id, im.id));
 });
 
-// ---------- รับเฉพาะภาพแนวนอน ----------
+// ---------- ขนาดภาพ: รับได้ทุกแนว ----------
 
 test('อ่านขนาดภาพจากหัวไฟล์ได้ทั้ง PNG และ JPEG', () => {
   assert.deepEqual(readImageSize(png(1600, 1200)), { width: 1600, height: 1200 });
   assert.deepEqual(readImageSize(jpg(800, 600)), { width: 800, height: 600 });
   assert.equal(readImageSize(new Uint8Array(40)), null, 'ไฟล์ที่ไม่ใช่ภาพต้องคืน null');
-  assert.ok(isLandscape({ width: 4, height: 3 }));
-  assert.ok(!isLandscape({ width: 3, height: 4 }));
-  assert.ok(!isLandscape({ width: 3, height: 3 }), 'จัตุรัสไม่นับเป็นแนวนอน');
 });
 
-test('ภาพแนวตั้งไม่รับ และไม่เปลืองที่เก็บบน R2', async (t) => {
+test('ภาพแนวตั้งก็แนบได้ — รูปหน้างานถ่ายจากมือถือเป็นแนวตั้งเป็นปกติ', async (t) => {
   const db = freshDb();
   const env = fakeEnv(db);
-  await newDoc(db);
+  const doc = await newDoc(db);
   mockImage(t, png(1200, 1600));
+  await doImageCommand(env, UID, 'แนบภาพ QT191169001');
 
   const ans = await doLineImage(env, UID, 'm1');
-  assert.match(ans, /รับเฉพาะภาพแนวนอน/);
-  assert.match(ans, /1200×1600/, 'บอกขนาดที่ส่งมาด้วย จะได้รู้ว่าทำไมไม่ผ่าน');
-  assert.equal((await pendingDocImages(db, UID)).length, 0);
-  assert.equal(env._bucket.size, 0, 'ไม่ผ่านตั้งแต่แรกก็ไม่ต้องขึ้น R2');
+  assert.match(ans, /แนบภาพที่ 1/);
+  const [im] = await docImages(db, doc.id);
+  assert.equal(im.height > im.width, true, 'เก็บขนาดจริงไว้ ไม่ได้กลับด้านให้');
+  assert.equal(env._bucket.size, 1);
 });
 
-test('ภาพจัตุรัสก็ไม่รับ — ช่องรายการเป็นแถบแนวนอน', async (t) => {
+test('ภาพแนวตั้งได้กรอบแคบกว่าแนวนอนที่สูงเท่ากัน', () => {
+  const tall = fitImages([{ width: 1200, height: 1600 }], 40);
+  const wide = fitImages([{ width: 1600, height: 1200 }], 40);
+  assert.equal(Math.round(tall.widths[0]), 30);
+  assert.equal(Math.round(wide.widths[0]), 53);
+  assert.equal(Math.round(tall.height), Math.round(wide.height), 'สูงเท่ากัน เรียงแล้วไม่เหลื่อม');
+});
+
+test('อ่านขนาดไม่ออกก็ยังรับ แล้วถือเป็น 4:3', async (t) => {
   const db = freshDb();
   const env = fakeEnv(db);
-  await newDoc(db);
-  mockImage(t, jpg(1000, 1000), 'image/jpeg');
-  assert.match(await doLineImage(env, UID, 'm1'), /รับเฉพาะภาพแนวนอน/);
+  const doc = await newDoc(db);
+  mockImage(t, new Uint8Array(40), 'image/jpeg');
+  await doImageCommand(env, UID, 'แนบภาพ QT191169001');
+  await doLineImage(env, UID, 'm1');
+
+  const [im] = await docImages(db, doc.id);
+  assert.equal(im.width, null);
+  assert.equal(Math.round(fitImages([im], 30).widths[0]), 40);
 });
 
 test('เก็บขนาดภาพไว้ในฐานข้อมูลด้วย', async (t) => {

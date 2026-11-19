@@ -52,5 +52,3 @@ export function readImageSize(bytes) {
   return null;
 }
 
-/** ภาพแนวนอน = กว้างมากกว่าสูง (จัตุรัสไม่นับ) */
-export const isLandscape = (size) => Boolean(size && size.width > size.height);
