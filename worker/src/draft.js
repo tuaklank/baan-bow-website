@@ -82,6 +82,7 @@ export function readDocType(raw) {
   if (/ใบเสร็จ.*ใบกำกับ|ใบกำกับ.*ใบเสร็จ|^rt$/i.test(s)) return 'receipt_tax_invoice';
   if (/ใบเสนอราคา|^qt$/i.test(s)) return 'quotation';
   if (/ใบกำกับภาษี|^ti$/i.test(s)) return 'tax_invoice';
+  if (/ใบแจ้งหนี้|แจ้งหนี้|ใบวางบิล|วางบิล|invoice|^iv$/i.test(s)) return 'invoice';
   if (/ใบเสร็จ|^rc$/i.test(s)) return 'receipt';
   return null;
 }
@@ -529,7 +530,7 @@ function readFieldEdit(key, raw) {
       apply(base) {
         const t = readDocType(raw);
         if (!t) {
-          fail('ระบุประเภทเป็น ใบเสนอราคา / ใบเสร็จ / ใบกำกับภาษี / ใบเสร็จรับเงินใบกำกับภาษี ครับ');
+          fail('ระบุประเภทเป็น ใบเสนอราคา / ใบแจ้งหนี้ / ใบเสร็จ / ใบกำกับภาษี / ใบเสร็จรับเงินใบกำกับภาษี ครับ');
         }
         base.type = t;
         return `แก้ประเภทเป็น${TYPES[t].th}`;

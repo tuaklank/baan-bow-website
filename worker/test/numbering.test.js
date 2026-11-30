@@ -40,7 +40,7 @@ test('เลขรันไม่ถูกต้อง ถูกปฏิเส�
   assert.throws(() => formatDocNo('quotation', '2026-10-18', 0), /เลขรัน/);
   assert.throws(() => formatDocNo('quotation', '2026-10-18', -1), /เลขรัน/);
   assert.throws(() => formatDocNo('quotation', '2026-10-18', 1.5), /เลขรัน/);
-  assert.throws(() => formatDocNo('invoice', '2026-10-18', 1), /ประเภทเอกสารไม่ถูกต้อง/);
+  assert.throws(() => formatDocNo('delivery_note', '2026-10-18', 1), /ประเภทเอกสารไม่ถูกต้อง/);
 });
 
 test('parseDocNo แกะเลขที่กลับได้ และไม่สนตัวพิมพ์เล็กใหญ่', () => {
@@ -90,5 +90,5 @@ test('nextRunningNo ออกเลขด้วยคำสั่งเดีย
 
 test('nextRunningNo ปฏิเสธประเภทที่ไม่รู้จัก ก่อนแตะฐานข้อมูล', async () => {
   const db = { prepare() { throw new Error('ไม่ควรถูกเรียก'); } };
-  await assert.rejects(() => nextRunningNo(db, 'invoice'), /ประเภทเอกสารไม่ถูกต้อง/);
+  await assert.rejects(() => nextRunningNo(db, 'delivery_note'), /ประเภทเอกสารไม่ถูกต้อง/);
 });

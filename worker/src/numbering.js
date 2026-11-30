@@ -14,7 +14,7 @@ export function formatDocNo(type, ymd, n) {
 
 /** แกะเลขที่กลับเป็นส่วนๆ (ใช้ตอนค้นหา) — คืน null ถ้าไม่ใช่รูปแบบเลขที่เอกสาร */
 export function parseDocNo(docNo) {
-  const m = String(docNo || '').trim().toUpperCase().match(/^(QT|RC|TI|RT)(\d{6})(\d{3,})$/);
+  const m = String(docNo || '').trim().toUpperCase().match(/^(QT|IV|RC|TI|RT)(\d{6})(\d{3,})$/);
   if (!m) return null;
   const type = Object.keys(TYPES).find((k) => TYPES[k].prefix === m[1]);
   return { type, prefix: m[1], ddmmyy: m[2], n: Number(m[3]), doc_no: m[0] };

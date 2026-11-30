@@ -2,10 +2,13 @@
 // บอทส่งลิงก์หน้านี้กลับทางไลน์แทนการพิมพ์รายการเป็นข้อความ เพราะหลายช่องต่อรายการ
 // อ่านในแชตไม่รู้เรื่อง ต้องเห็นเป็นตารางเหมือนในสมุดจด เปิดแล้วกดบันทึก PDF ได้
 // ใช้ CSS ชุดเดียวกับเอกสาร (doc-style.js) ไม่แตะไฟล์นั้น เพิ่มเฉพาะส่วนที่ต่างไว้ข้างล่าง
-import { BRAND } from './config.js';
+import { getBrand } from './config.js';
+
+// ตารางรายการโบว์เป็นกระดาษที่ใช้ในร้าน ไม่ใช่บิลที่ส่งลูกค้า หัวกระดาษจึงเป็นบ้านโบว์เสมอ
+const BRAND = getBrand('baanbow');
 import { thaiMonth, thaiSlash, dayMonth, fmtBaht } from './thai.js';
 import { DOC_CSS } from './doc-style.js';
-import { LOGO_PNG } from './brand.js';
+import { LOGOS } from './brand.js';
 import { esc } from './render.js';
 
 // ลำดับช่อง: แบบโบว์กับรายละเอียดคือ "ของ" ที่รู้ตั้งแต่ตอนสั่งมาไว้
@@ -192,7 +195,7 @@ export function renderOrderSheet({ ym, rows, today }) {
 <div class="page">
   <header>
     <div class="brand">
-      <img src="data:image/png;base64,${LOGO_PNG}" alt="BAANBOW" style="width:26mm;height:26mm;object-fit:contain">
+      <img src="${LOGOS[BRAND.logo]}" alt="BAANBOW" style="width:26mm;height:26mm;object-fit:contain">
       <div><div class="n" style="color:var(--wine)">${esc(BRAND.brand_th)}</div><div class="t">${esc(BRAND.brand_tagline)}</div></div>
     </div>
     <div class="sheet-title">

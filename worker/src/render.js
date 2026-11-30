@@ -2,10 +2,10 @@
 // CSS อยู่ใน doc-style.js (คัดลอกมาจากแม่แบบทั้งบล็อก) ที่นี่แค่ใส่ข้อมูลจริงลงช่อง
 // ของในแม่แบบที่เป็น JS ฝั่งหน้าเว็บ (ปุ่มสลับประเภท / ปุ่มลายน้ำ) ตัดออก
 // เพราะเอกสารจริงประเภทเดียว สถานะเดียว ตายตัวแล้วตอน render
-import { BRAND, PAYMENT, TYPES, getSeller } from './config.js';
+import { TYPES, getSeller, getBrand, getPayment } from './config.js';
 import { thaiSlash, fmtBaht, bahtText, bahtTextEn } from './thai.js';
 import { DOC_CSS } from './doc-style.js';
-import { LOGO_PNG, QR_PNG } from './brand.js';
+import { LOGOS, BANK_LOGOS } from './brand.js';
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
@@ -106,6 +106,8 @@ export function fitImages(images, height, tableMm = TABLE_MM) {
 export function renderDoc(row, images = []) {
   const t = TYPES[row.type];
   const seller = getSeller(row.seller);
+  const brand = getBrand(seller.key);
+  const payment = getPayment(seller.key);
   const c = JSON.parse(row.customer);
   const items = JSON.parse(row.items);
   const isVoid = row.status === 'void';
@@ -152,25 +154,42 @@ ${shown.map((im, i) => `          <figure style="width:${box.widths[i].toFixed(1
   ].filter(Boolean).join('\n');
 
   /**
-   * ช่องทางโอนเงิน (QR + เลขบัญชี) อยู่บนใบเสนอราคาใบเดียว เพราะเป็นใบที่ยังต้องเก็บเงิน
+   * ช่องทางโอนเงิน (QR + เลขบัญชี) อยู่บนใบที่ยังต้องเก็บเงินเท่านั้น
+   * คือใบเสนอราคา กับใบแจ้งหนี้ — สองใบนี้ส่งไปเพื่อให้ลูกค้าโอน
    * ใบเสร็จ (RC/RT) รับเงินมาแล้ว ส่วนใบกำกับภาษี (TI) ออกคู่กับใบเสร็จหรือออกตามหลัง
    * ทั้งสามใบจึงไม่ต้องบอกลูกค้าว่าโอนที่ไหน — มีเลขบัญชีอยู่ทำให้เข้าใจผิดว่ายังค้างจ่าย
+   *
+   * บัญชีต้องเป็นของผู้ขายที่ขึ้นหัวบิลใบนั้น ผู้ขายที่ยังไม่ได้ตั้งบัญชีไว้ (PAYMENTS = null)
+   * จะไม่พิมพ์ช่องนี้เลย ดีกว่าพิมพ์บัญชีของอีกบริษัทใต้หัวกระดาษที่ไม่ใช่เจ้าของบัญชี
    */
-  const payBlock = row.type !== 'quotation' ? '' : `      <div class="pay">
-        <img src="data:image/png;base64,${QR_PNG}" alt="KBank" style="width:30mm;height:auto;border-radius:6px;flex:none">
+  const wantsPayment = row.type === 'quotation' || row.type === 'invoice';
+  const bankLogo = payment?.bank_logo ? BANK_LOGOS[payment.bank_logo] : null;
+  const payBlock = !(wantsPayment && payment) ? '' : `      <div class="pay">${
+  bankLogo ? `
+        <img src="${bankLogo}" alt="${esc(payment.bank)}" style="width:30mm;height:auto;border-radius:6px;flex:none">` : ''}
         <div>
           <h4>ช่องทางชำระเงิน / Payment</h4>
-          ${esc(PAYMENT.bank)}<br>เลขที่บัญชี <b>${esc(PAYMENT.bank_account)}</b><br>ชื่อบัญชี ${esc(PAYMENT.bank_account_name)}
+          ${esc(payment.bank)}<br>เลขที่บัญชี <b>${esc(payment.bank_account)}</b><br>ชื่อบัญชี ${esc(payment.bank_account_name)}
         </div>
       </div>`;
 
   // บล็อกหมายเหตุ: QT โชว์เงื่อนไข — ตรงกับ data-only ของแม่แบบ
-  const noteBlock = row.type === 'quotation'
+  const TERMS = {
+    quotation: [
+      'สินค้าสั่งทำพิเศษ จัดส่งภายใน 3–4 วันหลังชำระเงิน',
+      'ชำระเต็มจำนวน หรือมัดจำ 50% ก่อนผลิต ส่วนที่เหลือชำระในวันที่สินค้าเสร็จ',
+    ],
+    invoice: [
+      'กรุณาชำระเงินภายในวันที่ครบกำหนดตามที่ตกลงไว้',
+      'ชำระแล้วส่งหลักฐานการโอนกลับมา ทางร้านจะออกใบเสร็จรับเงินให้ตามมา',
+    ],
+  };
+  const terms = TERMS[row.type];
+  const noteBlock = terms
     ? `      <div class="note">
         <h4>เงื่อนไข / Terms</h4>
         <ul>
-          <li>สินค้าสั่งทำพิเศษ จัดส่งภายใน 3–4 วันหลังชำระเงิน</li>
-          <li>ชำระเต็มจำนวน หรือมัดจำ 50% ก่อนผลิต ส่วนที่เหลือชำระในวันที่สินค้าเสร็จ</li>
+${terms.map((x) => `          <li>${esc(x)}</li>`).join('\n')}
         </ul>
       </div>`
     : '';
@@ -210,8 +229,8 @@ ${shown.map((im, i) => `          <figure style="width:${box.widths[i].toFixed(1
 
   <header>
     <div class="brand">
-      <img src="data:image/png;base64,${LOGO_PNG}" alt="BAANBOW" style="width:30mm;height:30mm;object-fit:contain">
-      <div><div class="n" style="color:var(--wine)">${esc(BRAND.brand_th)}</div><div class="t">${esc(BRAND.brand_tagline)}</div></div>
+      <img src="${LOGOS[brand.logo]}" alt="${esc(brand.brand_th ?? seller.label)}" style="width:${brand.logo_w};height:30mm;object-fit:contain">
+${brand.brand_th ? `      <div><div class="n" style="color:var(--wine)">${esc(brand.brand_th)}</div><div class="t">${esc(brand.brand_tagline)}</div></div>` : ''}
     </div>
     <div class="seller">
       <b>${esc(seller.name)}</b><br>
@@ -278,7 +297,7 @@ ${totals}
     <div><div class="ln" id="s1">${esc(t.sign[0])}</div><small>วันที่ ____/____/______</small></div>
     <div><div class="ln" id="s2">${esc(t.sign[1])}</div><small>วันที่ ____/____/______</small></div>
   </div>
-  <footer>${esc(BRAND.footer)}</footer>
+  <footer>${esc(brand.footer)}</footer>
 </div>
 </body>
 </html>`;

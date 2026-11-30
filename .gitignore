@@ -34,6 +34,14 @@ assets/legacy/
 !assets/bows/
 !assets/bows/**
 
+# โลโก้หัวเอกสารของ บริษัท ตัวกลาง จำกัด
+#   -logo.webp       ต้นฉบับที่ได้มา ลายขาวบนพื้นดำ
+#   -logo-black.png  ตัวที่ใช้จริง ลายดำพื้นใส (แปลงจากต้นฉบับ)
+# ตัวที่ขึ้นบนเอกสารจริงคือสำเนา base64 ของไฟล์ -black.png ใน worker/src/brand-tuaklang.js
+# เก็บทั้งคู่ไว้ในรีโป จะได้สร้างก้อน base64 ใหม่ได้ถ้าต้องแก้ขนาดหรือเปลี่ยนสี
+!assets/tuaklang-logo.webp
+!assets/tuaklang-logo-black.png
+
 # ต้นฉบับภาพโบว์ที่ย่อแล้วลง assets/bows/ — เก็บไว้บนเครื่อง ไม่เข้า git
 โบว์แบบที่1/
 โบว์แบบที่2/

@@ -1,15 +1,45 @@
-// โลโก้และท้ายกระดาษ — ใช้ร่วมกันทุกบริษัท เพราะเป็นแบรนด์ร้านเดียวกัน
-export const BRAND = {
-  brand_th: 'บ้านโบว์',
-  brand_tagline: 'Make every moment special',
-  footer: "Baanbow · More than a bow, it's a feeling",
+// หัวกระดาษของแต่ละผู้ขาย — โลโก้ ชื่อที่ขึ้นหัว และบรรทัดท้ายกระดาษ
+// ใบที่ออกในนามไหน ก็ขึ้นหัวและใช้บัญชีของเจ้านั้น ไม่ปนกันอีกต่อไป
+// key ต้องตรงกับ key ของ SELLERS และกับ LOGOS ใน brand.js
+export const BRANDS = {
+  baanbow: {
+    logo: 'baanbow',
+    logo_w: '30mm',
+    // โลโก้บ้านโบว์เป็นตรากลมล้วน ไม่มีชื่อร้านอยู่ในรูป จึงต้องพิมพ์ชื่อไว้ข้างๆ
+    brand_th: 'บ้านโบว์',
+    brand_tagline: 'Make every moment special',
+    footer: "Baanbow · More than a bow, it's a feeling",
+  },
+  tuaklang: {
+    logo: 'tuaklang',
+    logo_w: '45mm',
+    // โลโก้ตัวกลางมีคำว่า "ตัวกลาง TUAKLANG" อยู่ในรูปแล้ว พิมพ์ชื่อข้างๆ อีกจะซ้ำสองที่
+    // จึงไม่มี brand_th/brand_tagline แล้วให้โลโก้กว้างขึ้นแทนที่ว่างของตัวหนังสือ
+    brand_th: null,
+    brand_tagline: null,
+    footer: 'บริษัท ตัวกลาง จำกัด · TUAKLANG CO., LTD.',
+  },
 };
 
-// ช่องทางรับเงิน — บัญชีเดียวกันทั้งสองบริษัท (QR บนเอกสารเป็นบัญชีนี้)
-export const PAYMENT = {
-  bank: 'ธนาคารกสิกรไทย',
-  bank_account: '142-199-255-6',
-  bank_account_name: 'บ้านโบว์',
+/**
+ * ช่องทางรับเงินของแต่ละผู้ขาย — บัญชีต้องเป็นของนิติบุคคลที่ออกบิลใบนั้น
+ * null = ยังไม่ได้ตั้งบัญชีให้ผู้ขายรายนี้ ใบที่ออกในนามนั้นจะไม่พิมพ์ช่องทางโอนเลย
+ * (ดีกว่าพิมพ์บัญชีของอีกบริษัทไว้ใต้หัวกระดาษที่ไม่ใช่เจ้าของบัญชี)
+ * bank_logo = ชื่อโลโก้ธนาคารใน BANK_LOGOS ของ brand.js ไม่มีก็ใส่ null พิมพ์เฉพาะตัวหนังสือ
+ */
+export const PAYMENTS = {
+  baanbow: {
+    bank: 'ธนาคารกสิกรไทย',
+    bank_account: '142-199-255-6',
+    bank_account_name: 'บ้านโบว์',
+    bank_logo: 'kbank',
+  },
+  tuaklang: {
+    bank: 'ธนาคารกสิกรไทย',
+    bank_account: '241-8-67162-1',
+    bank_account_name: 'บจก. ตัวกลาง',
+    bank_logo: 'kbank',
+  },
 };
 
 /**
@@ -42,10 +72,20 @@ export const SELLERS = {
   },
 };
 
-// ไม่ระบุว่าออกในนามไหน ใช้ตัวนี้ (ตัวที่ใช้อยู่เดิม เอกสารเก่าทุกใบเป็นตัวนี้)
-export const DEFAULT_SELLER = 'tuaklang';
+// ไม่ระบุว่าออกในนามไหน ใช้ตัวนี้
+// เอกสารเก่าทุกใบออกในนาม tuaklang แต่ตอนนั้นหัวกระดาษกับบัญชีเป็นบ้านโบว์เสมอ
+// พอหัวกระดาษแยกตามผู้ขายแล้ว ค่าตั้งต้นจึงต้องเป็น baanbow ไม่อย่างนั้น
+// บิลที่ไม่ได้สั่งอะไรจะกลายเป็นหัวบิลบริษัทไปเองทุกใบ
+// อยากได้หัวบิลตัวกลางเมื่อไหร่ ให้สั่ง "ในนามตัวกลาง" ทีละใบ
+export const DEFAULT_SELLER = 'baanbow';
 
 export const getSeller = (key) => SELLERS[key] ?? SELLERS[DEFAULT_SELLER];
+
+/** หัวกระดาษของผู้ขายรายนั้น — ไม่รู้จักก็ใช้ของค่าตั้งต้น */
+export const getBrand = (key) => BRANDS[getSeller(key).key];
+
+/** บัญชีรับเงินของผู้ขายรายนั้น — คืน null เมื่อยังไม่ได้ตั้งบัญชีไว้ */
+export const getPayment = (key) => PAYMENTS[getSeller(key).key] ?? null;
 
 /** ผู้ขายที่ไม่มีเลขประจำตัวผู้เสียภาษี ออกใบกำกับภาษี (TI/RT) ไม่ได้ตามกฎหมาย */
 export const sellerCanIssue = (seller, type) => !TYPES[type]?.tax || Boolean(seller?.tax_id);
@@ -53,6 +93,7 @@ export const sellerCanIssue = (seller, type) => !TYPES[type]?.tax || Boolean(sel
 // ประเภทเอกสาร — tax: true = บังคับมี VAT 7% แยกบรรทัด
 export const TYPES = {
   quotation:           { prefix: 'QT', th: 'ใบเสนอราคา',                 en: 'QUOTATION',           tax: false, sign: ['ผู้เสนอราคา', 'ผู้อนุมัติ / ลูกค้า'] },
+  invoice:             { prefix: 'IV', th: 'ใบแจ้งหนี้',                  en: 'INVOICE',             tax: false, sign: ['ผู้วางบิล', 'ผู้รับวางบิล'] },
   receipt:             { prefix: 'RC', th: 'ใบเสร็จรับเงิน',              en: 'RECEIPT',             tax: false, sign: ['ผู้รับเงิน', 'ผู้จ่ายเงิน'] },
   tax_invoice:         { prefix: 'TI', th: 'ใบกำกับภาษี',                 en: 'TAX INVOICE',         tax: true,  sign: ['ผู้ออกเอกสาร', 'ผู้รับเอกสาร'] },
   receipt_tax_invoice: { prefix: 'RT', th: 'ใบเสร็จรับเงิน / ใบกำกับภาษี', en: 'RECEIPT / TAX INVOICE', tax: true, sign: ['ผู้รับเงิน', 'ผู้จ่ายเงิน'] },
@@ -74,6 +115,7 @@ export const PREFIX_TO_TYPE = Object.fromEntries(
  */
 export const DOC_ROLE = {
   quotation:           'quote',
+  invoice:             'due',
   receipt:             'paid',
   tax_invoice:         'due',
   receipt_tax_invoice: 'paid',

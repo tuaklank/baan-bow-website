@@ -30,7 +30,7 @@ export const SCHEMA = {
     },
     doc_type: {
       type: 'string',
-      description: 'quotation | receipt | tax_invoice | receipt_tax_invoice หรือ "" ถ้าไม่ระบุ',
+      description: 'quotation | invoice | receipt | tax_invoice | receipt_tax_invoice หรือ "" ถ้าไม่ระบุ',
     },
     seller: {
       type: 'string',
@@ -248,7 +248,7 @@ function systemPrompt(today) {
 - qty ไม่ระบุให้ใส่ 1
 
 การเลือก intent
-- ทำใบเสนอราคา/ใบเสร็จ/ใบกำกับภาษีใบใหม่ = create_doc (ใส่ doc_type)
+- ทำใบเสนอราคา/ใบแจ้งหนี้/ใบเสร็จ/ใบกำกับภาษีใบใหม่ = create_doc (ใส่ doc_type)
 - ออกเอกสารใหม่จากเลขที่เอกสารเดิม เช่น "ออกใบกำกับภาษีจาก QT181069001" = convert_doc (doc_type ปลายทาง + from_doc_no)
 - ยกเลิกเอกสาร เช่น "ยกเลิก RC181069003" = void_doc (ใส่ doc_no, เหตุผลใส่ note)
 - เพิ่มงาน/สร้างงาน = create_job (job.title, job.due_date)
@@ -335,9 +335,16 @@ function systemPrompt(today) {
 - คัดมาตามที่ผู้ใช้พิมพ์ ไม่ต้องเติมหรือตัดหลักเอง
 - ถ้าผู้ใช้พิมพ์มาไม่ครบ 13 หลัก ก็ใส่ตามนั้น ระบบจะตรวจและถามกลับเอง
 
+ประเภทเอกสาร (ช่อง doc_type)
+- "ใบเสนอราคา" "เสนอราคา" "QT" = quotation
+- "ใบแจ้งหนี้" "แจ้งหนี้" "ใบวางบิล" "วางบิล" "invoice" "IV" = invoice
+- "ใบเสร็จ" "ใบเสร็จรับเงิน" "RC" = receipt
+- "ใบกำกับภาษี" "TI" = tax_invoice
+- "ใบเสร็จรับเงิน/ใบกำกับภาษี" "RT" = receipt_tax_invoice
+
 ออกในนามบริษัทไหน (ช่อง seller)
-- พูดถึง "ตัวกลาง" "บ.ตัวกลาง" "บริษัทตัวกลาง" "ในนามบริษัท" = tuaklang
-- พูดถึง "บ้านโบว์" "baanbow" "ในนามร้าน" = baanbow
+- พูดถึง "ตัวกลาง" "บ.ตัวกลาง" "บริษัทตัวกลาง" "ในนามบริษัท" "หัวบิลตัวกลาง" = tuaklang
+- พูดถึง "บ้านโบว์" "baanbow" "ในนามร้าน" "หัวบิลบ้านโบว์" = baanbow
 - ไม่ระบุ = "" (ระบบจะใช้ค่าเริ่มต้นเอง)
 
 VAT (สำคัญ ห้ามเดา)
